@@ -34,7 +34,11 @@ export class ApplicationStateService {
 
     this.formElement.controls.darkMode.valueChanges //
       .pipe(startWith(this.formElement.controls.darkMode.value))
-      .subscribe((isDarkMode) => document.querySelector('html')?.classList.toggle('dark', isDarkMode));
+      .subscribe((isDarkMode) => {
+        document.querySelector('html')?.classList.toggle('dark', isDarkMode);
+        // The browser's bar, and the status bar of the installed app, take the colour of the header (surface 0 / 900).
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDarkMode ? '#18181b' : '#ffffff');
+      });
 
     this.formElement.controls.language.valueChanges //
       .pipe(startWith(this.formElement.controls.language.value))

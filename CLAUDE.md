@@ -54,6 +54,12 @@ The architecture follows `sentry`, which follows `flow`:
 - **Desktop-only services.** `NativeService`, `ReminderService` and `ActivitySyncService` in the frontend do nothing in a plain browser.
 - **Releases.** `.github/workflows/desktop-app.yml` builds the NSIS installer on Windows and publishes a GitHub Release when `desktop-app/package.json`'s version is new. Bump the version to release.
 
+## Installable web app
+
+- The site can be installed from the browser (Android Chrome: menu → "App installieren"; no store app). `frontend-app/public/manifest.webmanifest` describes it, `src/index.html` links it. There is deliberately **no service worker**: the app needs the backend anyway, and without a cache a deploy reaches the installed app like any browser tab.
+- Icons in `frontend-app/public/images/`: `icon-192.png` and `icon-512.png` (transparent, as `icon.svg`), `icon-maskable-512.png` (smaller on white, for Android's round mask), `apple-touch-icon.png` (iOS). PNGs are cached for a year (`frontend.conf`) and these names carry no hash: a changed icon gets a new file name, also in the manifest.
+- `theme-color` (browser bar, status bar of the installed app) follows the app's dark mode in `ApplicationStateService`; the two values are the header's surface colours.
+
 ## Commands
 
 - Lint/format from this directory: `npm run lint`, `npm run lint:fix`, `npm run format`, `npm run format:check`. These only work inside the `workspace` wrapper.
