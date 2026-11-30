@@ -30,8 +30,8 @@ The architecture follows `sentry`, which follows `flow`:
 - **`DashboardService`.** Computes everything the dashboard shows for the signed-in user, in the requested time zone:
   - totals, per day, per project/task, per app;
   - coverage (active PC time ∩ tracked time);
-  - untracked gaps of at least 5 minutes;
-  - the timeline's activity blocks (`helpers/activity-block.helper.ts`): one block per stretch of work in an app. Title changes never cut a block, and a look at other apps for less than 5 minutes followed by a return stays inside it as a "detour". Idle time and unrecorded stretches always end a block. Only the timeline is smoothed this way; totals, coverage, gaps and the app list count the exact segments, and the stored activity is never changed.
+  - untracked gaps of at least 5 minutes, the stretches the timeline offers for booking. One per spell of PC use: window changes do not cut them, and pauses under 5 minutes (idle or not recorded) are bridged and belong to them. "Längste Lücke" is the longest of them;
+  - the timeline's activity blocks (`helpers/activity-block.helper.ts`): one block per stretch of work in an app. Title changes never cut a block, and a look at other apps for less than 5 minutes followed by a return stays inside it as a "detour". Idle time and unrecorded stretches always end a block. Only the timeline (blocks and gaps) is smoothed; totals, coverage and the app list count the exact segments, and the stored activity is never changed.
   - `helpers/interval.helper.ts` and `helpers/time-zone.helper.ts` hold the interval and local-midnight math.
 - **Permissions (`MembershipPermission`).** `MANAGE_TENANT`, `MANAGE_MEMBERSHIPS`, `MANAGE_CATALOG`, enforced by `@Permissions(...)` in `TenantGuard`. Admins are the Keycloak client role `administrator`.
 

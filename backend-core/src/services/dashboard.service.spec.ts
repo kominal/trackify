@@ -98,6 +98,33 @@ describe('DashboardService', () => {
     ]);
   });
 
+  it('offers one stretch per spell of PC use, across window changes and short pauses', async () => {
+    // As the desktop app records it: a few milliseconds are missing between two segments.
+    await db.activityModel.create([
+      { userId: 'alice', app: 'Viewer', title: 'a', idle: false, start: d('2026-11-24T07:00:00.000Z'), end: d('2026-11-24T07:20:00.000Z') },
+      { userId: 'alice', app: 'Viewer', title: 'b', idle: false, start: d('2026-11-24T07:20:00.004Z'), end: d('2026-11-24T07:23:00.000Z') },
+      { userId: 'alice', app: 'chrome', title: 'docs', idle: false, start: d('2026-11-24T07:23:00.007Z'), end: d('2026-11-24T07:26:00.000Z') },
+      { userId: 'alice', app: 'Viewer', title: 'a', idle: false, start: d('2026-11-24T07:26:00.003Z'), end: d('2026-11-24T08:00:00.000Z') },
+      // A short pause belongs to the stretch …
+      { userId: 'alice', app: 'idle', title: '', idle: true, start: d('2026-11-24T08:00:00.000Z'), end: d('2026-11-24T08:03:00.000Z') },
+      { userId: 'alice', app: 'Viewer', title: 'a', idle: false, start: d('2026-11-24T08:03:00.000Z'), end: d('2026-11-24T09:00:00.000Z') },
+      // … a long one ends it.
+      { userId: 'alice', app: 'idle', title: '', idle: true, start: d('2026-11-24T09:00:00.000Z'), end: d('2026-11-24T09:10:00.000Z') },
+      { userId: 'alice', app: 'Viewer', title: 'c', idle: false, start: d('2026-11-24T09:10:00.000Z'), end: d('2026-11-24T09:30:00.000Z') },
+    ]);
+    await db.timeEntryModel.create({ tenantId: TENANT, uuid: 'e1', userId: 'alice', taskId: 'task-a', start: d('2026-11-24T07:30:00Z'), end: d('2026-11-24T07:45:00Z') });
+
+    const dashboard = await service.read(ALICE, { tenantId: TENANT }, { from: d('2026-11-23T23:00:00Z'), to: d('2026-11-24T23:00:00Z'), timeZone: 'Europe/Berlin' }, d('2026-11-24T20:00:00Z'));
+
+    expect(dashboard.gaps.map(({ start, end }) => [start.toISOString(), end.toISOString()])).toEqual([
+      ['2026-11-24T07:00:00.000Z', '2026-11-24T07:30:00.000Z'],
+      ['2026-11-24T07:45:00.000Z', '2026-11-24T09:00:00.000Z'],
+      ['2026-11-24T09:10:00.000Z', '2026-11-24T09:30:00.000Z'],
+    ]);
+    // The longest gap is the longest stretch on offer; the other numbers still count the exact segments.
+    expect(dashboard.totals).toMatchObject({ longestUntrackedMinutes: 75, activeMinutes: 137, untrackedMinutes: 122, coveredMinutes: 15 });
+  });
+
   it('refuses ranges that are empty or too long', async () => {
     await expect(service.read(ALICE, { tenantId: TENANT }, { from: d('2026-11-24T00:00:00Z'), to: d('2026-11-24T00:00:00Z') })).rejects.toThrow('exception.invalidRange');
     await expect(service.read(ALICE, { tenantId: TENANT }, { from: d('2026-01-01T00:00:00Z'), to: d('2026-11-24T00:00:00Z') })).rejects.toThrow('exception.invalidRange');

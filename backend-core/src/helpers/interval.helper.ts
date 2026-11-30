@@ -20,6 +20,20 @@ export function union(intervals: Interval[]): Interval[] {
   return result;
 }
 
+// Joins neighbours of a union() that are less than `belowMs` apart: a short pause does not end a stretch.
+export function bridge(intervals: Interval[], belowMs: number): Interval[] {
+  const result: Interval[] = [];
+  for (const { start, end } of intervals) {
+    const last = result[result.length - 1];
+    if (last && start - last.end < belowMs) {
+      last.end = Math.max(last.end, end);
+    } else {
+      result.push({ start, end });
+    }
+  }
+  return result;
+}
+
 // Intersection of two unions (both sorted and non-overlapping, as returned by union()).
 export function intersect(a: Interval[], b: Interval[]): Interval[] {
   const result: Interval[] = [];

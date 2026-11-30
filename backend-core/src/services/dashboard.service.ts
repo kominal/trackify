@@ -4,7 +4,7 @@ import { TimeEntryEntity, TimeEntryModel } from '@entities/time-entry.entity';
 import { TrackingSessionEntity, TrackingSessionModel } from '@entities/tracking-session.entity';
 import { activityBlocks } from '@helpers/activity-block.helper';
 import { UserContext } from '@helpers/context.decorator';
-import { clip, duration, intersect, Interval, MINUTE_MS, minutes, subtract, union } from '@helpers/interval.helper';
+import { bridge, clip, duration, intersect, Interval, MINUTE_MS, minutes, subtract, union } from '@helpers/interval.helper';
 import { addDays, daysBetween, isValidTimeZone, startOfDay } from '@helpers/time-zone.helper';
 import { Dashboard, DashboardAppTotal, DashboardDay, DashboardProjectTotal } from '@models/dashboard.model';
 import { TenantEntitiesPathParams } from '@models/path.model';
@@ -14,6 +14,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { UserSettingsService } from '@services/user-settings.service';
 
 export const GAP_MIN_MINUTES = 5;
+// A pause in PC use (idle, or nothing recorded) shorter than this does not end a stretch that can be booked.
+export const GAP_BRIDGE_MINUTES = 5;
 const MAX_RANGE_MS = 62 * 24 * 60 * 60 * 1000;
 
 interface EntryInterval extends Interval {
@@ -80,7 +82,11 @@ export class DashboardService {
     const active = union(clippedActivities.filter(({ idle }) => !idle));
     const covered = intersect(active, tracked);
     const untracked = subtract(active, tracked);
-    const gaps = untracked.filter(({ start, end }) => end - start >= GAP_MIN_MINUTES * MINUTE_MS);
+    // What the timeline offers for booking follows the calm activity lane, not the exact segments: one stretch per
+    // spell of PC use, whatever the app or window, with short pauses bridged. Recorded segments rarely touch exactly
+    // (the recorder leaves a few milliseconds between them), so the exact `untracked` falls apart at every window change.
+    const bookable = subtract(bridge(active, GAP_BRIDGE_MINUTES * MINUTE_MS), tracked);
+    const gaps = bookable.filter(({ start, end }) => end - start >= GAP_MIN_MINUTES * MINUTE_MS);
 
     const days = this.days(range.from, range.to, timeZone, entries, tracked, active, covered, projectOf);
 
@@ -95,7 +101,7 @@ export class DashboardService {
         untrackedMinutes: minutes(duration(untracked)),
         offlineTrackedMinutes: minutes(duration(subtract(tracked, active))),
         workingDays: days.filter(({ trackedMinutes }) => trackedMinutes > 0).length,
-        longestUntrackedMinutes: minutes(Math.max(0, ...untracked.map(({ start, end }) => end - start))),
+        longestUntrackedMinutes: minutes(Math.max(0, ...bookable.map(({ start, end }) => end - start))),
         hasActivity: clippedActivities.length > 0,
       },
       days,

@@ -1,4 +1,4 @@
-import { intersect, subtract, union } from '@helpers/interval.helper';
+import { bridge, intersect, subtract, union } from '@helpers/interval.helper';
 import { addDays, dayKey, daysBetween, offsetOf, startOfDay } from '@helpers/time-zone.helper';
 
 describe('interval helper', () => {
@@ -15,6 +15,24 @@ describe('interval helper', () => {
       { start: 0, end: 3 },
       { start: 5, end: 10 },
     ]);
+  });
+
+  it('bridges pauses below the limit and keeps longer ones', () => {
+    expect(
+      bridge(
+        [
+          { start: 0, end: 10 },
+          { start: 14, end: 20 },
+          { start: 25, end: 30 },
+          { start: 30, end: 40 },
+        ],
+        5,
+      ),
+    ).toEqual([
+      { start: 0, end: 20 },
+      { start: 25, end: 40 },
+    ]);
+    expect(bridge([], 5)).toEqual([]);
   });
 
   it('intersects and subtracts unions', () => {

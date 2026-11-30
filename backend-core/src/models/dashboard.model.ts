@@ -12,6 +12,7 @@ export class DashboardTotals {
   public offlineTrackedMinutes: number;
   // Days with tracked time.
   public workingDays: number;
+  // The longest stretch the timeline offers for booking (see Dashboard.gaps), short pauses included.
   public longestUntrackedMinutes: number;
   // Whether the range has any window activity at all (no desktop app → no comparison).
   public hasActivity: boolean;
@@ -92,6 +93,7 @@ export class Dashboard {
   @ApiProperty({ type: [DashboardAppTotal] }) public apps: DashboardAppTotal[];
   @ApiProperty({ type: [DashboardTimelineEntry] }) public entries: DashboardTimelineEntry[];
   @ApiProperty({ type: [DashboardTimelineActivity] }) public activities: DashboardTimelineActivity[];
-  // Untracked stretches of PC use (at least GAP_MIN_MINUTES long), the candidates for "create entry".
+  // Untracked stretches of PC use (at least GAP_MIN_MINUTES long), the candidates for "create entry". One per spell of
+  // PC use: window changes do not cut them, and pauses shorter than GAP_BRIDGE_MINUTES are bridged and belong to them.
   @ApiProperty({ type: [DashboardGap] }) public gaps: DashboardGap[];
 }
