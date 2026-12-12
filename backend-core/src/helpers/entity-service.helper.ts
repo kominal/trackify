@@ -1,10 +1,14 @@
 import { UserContext } from '@helpers/context.decorator';
+import { parseFilter } from '@kominal/common-nestjs';
 import { BaseEntity } from '@models/entity.model';
 import { ListParams, ListResponse } from '@models/list.model';
 import { TenantEntitiesPathParams, TenantEntityPathParams } from '@models/path.model';
 import { HttpException } from '@nestjs/common';
 import { Model, PopulateOptions, RootFilterQuery, UpdateQuery } from 'mongoose';
 import { v4 } from 'uuid';
+
+// Client filters are checked by the shared helper: operator allow-list, literal $regex, depth and size limits, non-filterable fields.
+export { parseFilter } from '@kominal/common-nestjs';
 
 export class ChangeContext {
   email: string;
@@ -29,44 +33,6 @@ export function changed<Entity extends BaseEntity>(changeContext: ChangeContext,
     changedBy: changeContext.email,
     $inc: { version: 1 },
   };
-}
-
-// Operators that would let a client-supplied filter execute code or arbitrary expressions on the server
-const FORBIDDEN_FILTER_OPERATORS = new Set(['$where', '$function', '$accumulator', '$expr']);
-
-function assertSafeFilterValue(value: unknown): void {
-  if (Array.isArray(value)) {
-    value.forEach(assertSafeFilterValue);
-  } else if (value && typeof value === 'object') {
-    for (const [key, nested] of Object.entries(value)) {
-      if (FORBIDDEN_FILTER_OPERATORS.has(key)) {
-        throw new HttpException('exception.invalidFilter', 400);
-      }
-      assertSafeFilterValue(nested);
-    }
-  }
-}
-
-// Filters come from the client; only per-field conditions are allowed so the path params (tenant scope) can never be bypassed
-export function parseFilter(filter: string | undefined): Record<string, unknown> {
-  if (!filter) {
-    return {};
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(filter);
-  } catch {
-    throw new HttpException('exception.invalidFilter', 400);
-  }
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || Object.keys(parsed).some((key) => key.startsWith('$'))) {
-    throw new HttpException('exception.invalidFilter', 400);
-  }
-
-  assertSafeFilterValue(parsed);
-
-  return parsed as Record<string, unknown>;
 }
 
 export class EntityService<Entity extends BaseEntity, PopulatedEntity = Entity> {
